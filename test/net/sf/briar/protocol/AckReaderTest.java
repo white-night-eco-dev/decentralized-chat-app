@@ -3,19 +3,17 @@ package net.sf.briar.protocol;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.Random;
 
 import junit.framework.TestCase;
+import net.sf.briar.TestUtils;
 import net.sf.briar.api.FormatException;
 import net.sf.briar.api.protocol.Ack;
-import net.sf.briar.api.protocol.BatchId;
 import net.sf.briar.api.protocol.PacketFactory;
 import net.sf.briar.api.protocol.ProtocolConstants;
 import net.sf.briar.api.protocol.Types;
-import net.sf.briar.api.protocol.UniqueId;
 import net.sf.briar.api.serial.Reader;
 import net.sf.briar.api.serial.ReaderFactory;
+import net.sf.briar.api.serial.SerialComponent;
 import net.sf.briar.api.serial.Writer;
 import net.sf.briar.api.serial.WriterFactory;
 import net.sf.briar.serial.SerialModule;
@@ -29,6 +27,7 @@ import com.google.inject.Injector;
 
 public class AckReaderTest extends TestCase {
 
+	private final SerialComponent serial;
 	private final ReaderFactory readerFactory;
 	private final WriterFactory writerFactory;
 	private final Mockery context;
@@ -36,6 +35,7 @@ public class AckReaderTest extends TestCase {
 	public AckReaderTest() throws Exception {
 		super();
 		Injector i = Guice.createInjector(new SerialModule());
+		serial = i.getInstance(SerialComponent.class);
 		readerFactory = i.getInstance(ReaderFactory.class);
 		writerFactory = i.getInstance(WriterFactory.class);
 		context = new Mockery();
@@ -82,19 +82,16 @@ public class AckReaderTest extends TestCase {
 	public void testEmptyAck() throws Exception {
 		final PacketFactory packetFactory = context.mock(PacketFactory.class);
 		AckReader ackReader = new AckReader(packetFactory);
-		final Ack ack = context.mock(Ack.class);
-		context.checking(new Expectations() {{
-			oneOf(packetFactory).createAck(
-					with(Collections.<BatchId>emptyList()));
-			will(returnValue(ack));
-		}});
 
 		byte[] b = createEmptyAck();
 		ByteArrayInputStream in = new ByteArrayInputStream(b);
 		Reader reader = readerFactory.createReader(in);
 		reader.addObjectReader(Types.ACK, ackReader);
 
-		assertEquals(ack, reader.readStruct(Types.ACK, Ack.class));
+		try {
+			reader.readStruct(Types.ACK, Ack.class);
+			fail();
+		} catch(FormatException expected) {}
 		context.assertIsSatisfied();
 	}
 
@@ -103,17 +100,11 @@ public class AckReaderTest extends TestCase {
 		Writer w = writerFactory.createWriter(out);
 		w.writeStructId(Types.ACK);
 		w.writeListStart();
-		byte[] b = new byte[UniqueId.LENGTH];
-		Random random = new Random();
-		while(out.size() + BatchId.LENGTH + 3
+		while(out.size() + serial.getSerialisedUniqueIdLength()
 				< ProtocolConstants.MAX_PACKET_LENGTH) {
-			random.nextBytes(b);
-			w.writeBytes(b);
+			w.writeBytes(TestUtils.getRandomId());
 		}
-		if(tooBig) {
-			random.nextBytes(b);
-			w.writeBytes(b);
-		}
+		if(tooBig) w.writeBytes(TestUtils.getRandomId());
 		w.writeListEnd();
 		assertEquals(tooBig, out.size() > ProtocolConstants.MAX_PACKET_LENGTH);
 		return out.toByteArray();
