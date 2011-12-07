@@ -6,6 +6,10 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * An executor that limits the number of concurrent database tasks and the
+ * number of tasks queued for execution.
+ */
 class DatabaseExecutorImpl implements Executor {
 
 	// FIXME: Determine suitable values for these constants empirically
@@ -28,14 +32,15 @@ class DatabaseExecutorImpl implements Executor {
 		this(MAX_QUEUED_TASKS, MIN_THREADS, MAX_THREADS);
 	}
 
-	DatabaseExecutorImpl(int maxQueuedTasks, int minThreads, int maxThreads) {
-		queue = new ArrayBlockingQueue<Runnable>(maxQueuedTasks);
+	DatabaseExecutorImpl(int maxQueued, int minThreads, int maxThreads) {
+		queue = new ArrayBlockingQueue<Runnable>(maxQueued);
 		new ThreadPoolExecutor(minThreads, maxThreads, 60, TimeUnit.SECONDS,
 				queue);
 	}
 
 	public void execute(Runnable r) {
 		try {
+			// Block until there's space in the queue
 			queue.put(r);
 		} catch(InterruptedException e) {
 			Thread.currentThread().interrupt();
