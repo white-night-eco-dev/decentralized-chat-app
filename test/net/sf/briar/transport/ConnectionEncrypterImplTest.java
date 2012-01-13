@@ -35,16 +35,7 @@ public class ConnectionEncrypterImplTest extends BriarTestCase {
 	}
 
 	@Test
-	public void testInitiatorEncryption() throws Exception {
-		testEncryption(true);
-	}
-
-	@Test
-	public void testResponderEncryption() throws Exception {
-		testEncryption(false);
-	}
-
-	private void testEncryption(boolean initiator) throws Exception {
+	public void testEncryption() throws Exception {
 		// Calculate the expected tag
 		byte[] tag = TagEncoder.encodeTag(0, tagCipher, tagKey);
 		// Calculate the expected ciphertext for the first frame

@@ -36,32 +36,22 @@ public class ConnectionDecrypterImplTest extends BriarTestCase {
 	}
 
 	@Test
-	public void testInitiatorDecryption() throws Exception {
-		testDecryption(true);
-	}
-
-	@Test
-	public void testResponderDecryption() throws Exception {
-		testDecryption(false);
-	}
-
-	private void testDecryption(boolean initiator) throws Exception {
+	public void testDecryption() throws Exception {
 		// Calculate the ciphertext for the first frame
 		byte[] plaintext = new byte[FRAME_HEADER_LENGTH + 123 + MAC_LENGTH];
 		HeaderEncoder.encodeHeader(plaintext, 0L, 123, 0);
 		byte[] iv = IvEncoder.encodeIv(0L, frameCipher.getBlockSize());
 		IvParameterSpec ivSpec = new IvParameterSpec(iv);
 		frameCipher.init(Cipher.ENCRYPT_MODE, frameKey, ivSpec);
-		byte[] ciphertext = new byte[plaintext.length];
-		frameCipher.doFinal(plaintext, 0, plaintext.length, ciphertext);
+		byte[] ciphertext = frameCipher.doFinal(plaintext, 0, plaintext.length);
 		// Calculate the ciphertext for the second frame
 		byte[] plaintext1 = new byte[FRAME_HEADER_LENGTH + 1234 + MAC_LENGTH];
 		HeaderEncoder.encodeHeader(plaintext1, 1L, 1234, 0);
 		IvEncoder.updateIv(iv, 1L);
 		ivSpec = new IvParameterSpec(iv);
 		frameCipher.init(Cipher.ENCRYPT_MODE, frameKey, ivSpec);
-		byte[] ciphertext1 = new byte[plaintext1.length];
-		frameCipher.doFinal(plaintext1, 0, plaintext1.length, ciphertext1);
+		byte[] ciphertext1 = frameCipher.doFinal(plaintext1, 0,
+				plaintext1.length);
 		// Concatenate the ciphertexts
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		out.write(ciphertext);
