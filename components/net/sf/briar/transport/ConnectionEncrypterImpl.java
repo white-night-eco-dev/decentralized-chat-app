@@ -1,6 +1,5 @@
 package net.sf.briar.transport;
 
-import static net.sf.briar.api.transport.TransportConstants.TAG_LENGTH;
 import static net.sf.briar.util.ByteUtils.MAX_32_BIT_UNSIGNED;
 
 import java.io.IOException;
@@ -32,33 +31,37 @@ class ConnectionEncrypterImpl implements ConnectionEncrypter {
 		// Encrypt the tag
 		tag = TagEncoder.encodeTag(0, tagCipher, tagKey);
 		tagKey.erase();
-		if(tag.length != TAG_LENGTH) throw new IllegalArgumentException();
 	}
 
 	public void writeFrame(byte[] b, int len) throws IOException {
-		try {
-			if(!tagWritten) {
-				out.write(tag);
-				capacity -= tag.length;
-				tagWritten = true;
-			}
-			if(frame > MAX_32_BIT_UNSIGNED) throw new IllegalStateException();
-			IvEncoder.updateIv(iv, frame);
-			IvParameterSpec ivSpec = new IvParameterSpec(iv);
+		if(frame > MAX_32_BIT_UNSIGNED) throw new IllegalStateException();
+		if(!tagWritten) {
 			try {
-				frameCipher.init(Cipher.ENCRYPT_MODE, frameKey, ivSpec);
-				int encrypted = frameCipher.doFinal(b, 0, len, b, 0);
-				assert encrypted == len;
-			} catch(GeneralSecurityException badCipher) {
-				throw new RuntimeException(badCipher);
+				out.write(tag);
+			} catch(IOException e) {
+				frameKey.erase();
+				throw e;
 			}
+			capacity -= tag.length;
+			tagWritten = true;
+		}
+		IvEncoder.updateIv(iv, frame);
+		IvParameterSpec ivSpec = new IvParameterSpec(iv);
+		try {
+			frameCipher.init(Cipher.ENCRYPT_MODE, frameKey, ivSpec);
+			int encrypted = frameCipher.doFinal(b, 0, len, b);
+			assert encrypted == len;
+		} catch(GeneralSecurityException badCipher) {
+			throw new RuntimeException(badCipher);
+		}
+		try {
 			out.write(b, 0, len);
-			capacity -= len;
-			frame++;
 		} catch(IOException e) {
 			frameKey.erase();
 			throw e;
 		}
+		capacity -= len;
+		frame++;
 	}
 
 	public void flush() throws IOException {
